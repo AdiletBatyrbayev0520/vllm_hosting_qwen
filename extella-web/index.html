@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extella · Qwen3.8-27B API</title>
+<style>
+  :root { --bg:#fbfaf8; --fg:#1d1c1a; --muted:#5f5c57; --line:#e4e1dc; --code:#f2f0ec; --accent:#2f5d50; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161615; --fg:#ecebe8; --muted:#a3a09a; --line:#2e2d2b; --code:#1f1f1d; --accent:#7fbfa9; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 46rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+  h1 { font-size: 1.9rem; line-height:1.2; margin: 0 0 .4rem; }
+  h2 { font-size: 1.15rem; margin: 2.4rem 0 .6rem; }
+  p, li { color: var(--fg); }
+  .lede { color: var(--muted); margin: 0 0 1.5rem; }
+  dl { display:grid; grid-template-columns: max-content 1fr; gap:.35rem 1.25rem; margin:0; padding:1rem 1.1rem;
+       border:1px solid var(--line); border-radius:8px; }
+  dt { color: var(--muted); }
+  dd { margin:0; }
+  code { font: .9em/1.5 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; background:var(--code);
+         padding:.1em .35em; border-radius:4px; }
+  pre { position:relative; background:var(--code); border:1px solid var(--line); border-radius:8px; padding:1rem;
+        overflow-x:auto; margin:.6rem 0 0; }
+  pre code { background:none; padding:0; }
+  button.copy { position:absolute; top:.5rem; right:.5rem; font:inherit; font-size:.8rem; padding:.2rem .6rem;
+                border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); cursor:pointer; }
+  button.copy:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  a { color: var(--accent); }
+  .note { border-left:3px solid var(--accent); padding:.2rem 0 .2rem 1rem; color:var(--muted); }
+  footer { margin-top:3rem; color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Qwen3.8-27B API</h1>
+  <p class="lede">An OpenAI-compatible endpoint for <code>Qwen/Qwen3.8-27B-FP8</code>, hosted by AI Lab SDU on a local GPU.
+     Any OpenAI client library works. Change the base URL and use your key.</p>
+
+  <dl>
+    <dt>Base URL</dt><dd><code id="base">https://extella.ailab-sdu.com/v1</code></dd>
+    <dt>Model</dt><dd><code>Qwen/Qwen3.8-27B-FP8</code></dd>
+    <dt>Context</dt><dd>16,384 tokens per request (prompt + answer)</dd>
+    <dt>Speed</dt><dd>about 28 tokens/s for a single request</dd>
+    <dt>Status</dt><dd><a href="/health">/health</a> returns 200 when the model is up</dd>
+  </dl>
+
+  <h2>1. Get an API key</h2>
+  <p>Every request needs <code>Authorization: Bearer &lt;key&gt;</code>. Ask the AI Lab admin for a key. Requests without one
+     get <code>401</code>. Keep the key out of public repos and browser code.</p>
+
+  <h2>2. Python</h2>
+  <p><code>pip install openai</code>, then:</p>
+<pre><code>from openai import OpenAI
+
+client = OpenAI(base_url="https://extella.ailab-sdu.com/v1", api_key="YOUR_KEY")
+
+stream = client.chat.completions.create(
+    model="Qwen/Qwen3.8-27B-FP8",
+    messages=[{"role": "user", "content": "Explain gradient descent in two sentences."}],
+    stream=True,
+)
+for chunk in stream:
+    print(chunk.choices[0].delta.content or "", end="", flush=True)</code></pre>
+
+  <h2>3. curl</h2>
+<pre><code>curl https://extella.ailab-sdu.com/v1/chat/completions \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "Qwen/Qwen3.8-27B-FP8",
+       "messages": [{"role": "user", "content": "Hello!"}],
+       "max_tokens": 200}'</code></pre>
+
+  <h2>4. JavaScript (Node / server side)</h2>
+<pre><code>import OpenAI from "openai";
+
+const client = new OpenAI({ baseURL: "https://extella.ailab-sdu.com/v1", apiKey: process.env.EXTELLA_KEY });
+const r = await client.chat.completions.create({
+  model: "Qwen/Qwen3.8-27B-FP8",
+  messages: [{ role: "user", content: "Hello!" }],
+});
+console.log(r.choices[0].message.content);</code></pre>
+
+  <h2>Thinking mode</h2>
+  <p>The model reasons before it answers. Its reasoning comes back in a separate <code>reasoning</code> field, and
+     <code>content</code> holds only the final answer. For faster, shorter replies, turn thinking off:</p>
+<pre><code>client.chat.completions.create(
+    model="Qwen/Qwen3.8-27B-FP8",
+    messages=[{"role": "user", "content": "Hello!"}],
+    extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+)</code></pre>
+
+  <h2>Limits and tips</h2>
+  <ul>
+    <li><strong>Use <code>stream=True</code> for long answers.</strong> The connection is closed if nothing is sent for
+        100 seconds (Cloudflare error 524). At ~28 tokens/s, a long non-streamed answer can hit that.</li>
+    <li>One long request is served at a time. Under load, requests queue and take longer.</li>
+    <li>Text only. Image input is not enabled on this deployment.</li>
+    <li>Set <code>max_tokens</code> so answers can't run past the 16k context.</li>
+  </ul>
+
+  <p class="note">The service runs on shared lab hardware and may be taken down for maintenance. If <a href="/health">/health</a>
+     doesn't return 200, try again later or contact the AI Lab admin.</p>
+
+  <footer>AI Lab · SDU</footer>
+</main>
+<script>
+  document.querySelectorAll("pre").forEach(function (pre) {
+    var b = document.createElement("button");
+    b.className = "copy"; b.type = "button"; b.textContent = "Copy";
+    b.setAttribute("aria-label", "Copy code");
+    b.addEventListener("click", function () {
+      navigator.clipboard.writeText(pre.querySelector("code").innerText).then(function () {
+        b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500);
+      });
+    });
+    pre.appendChild(b);
+  });
+</script>
+</body>
+</html>
