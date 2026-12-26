@@ -106,6 +106,7 @@ services:
       interval: 30s
       timeout: 5s
       start_period: 600s
+    restart: always # also starts after a reboot, even if it was stopped by hand
     deploy:
       resources:
         reservations:

@@ -25,16 +25,17 @@ Where a failure is:
 
 ## Start after a reboot
 
-`extella-web` and `extella-tunnel` restart on their own (`restart: unless-stopped`). Qwen has no restart policy on
-purpose: a GPU fault should not loop. Start it by hand:
+All three services start on their own. Qwen has `restart: always`: it restarts after a crash and after every reboot,
+even if it was stopped by hand before. It needs ~1-2 min to load. Watch it:
 
 ```bash
-docker compose up -d --no-deps qwen3.8-27b-fp8-server
 T=$(docker inspect qwen3.8-27b-fp8-vllm --format '{{.State.StartedAt}}')
 docker logs -f --since "$T" qwen3.8-27b-fp8-vllm   # wait for "Application startup complete" (~1-2 min)
 ```
 
 Use `--since`. Without it you see the previous run's "startup complete" and think it's ready.
+A GPU fault can make it loop. Check `docker inspect -f '{{.RestartCount}}' qwen3.8-27b-fp8-vllm`; stop the loop with
+`docker compose stop qwen3.8-27b-fp8-server`. `restart` only reacts to an exit, not to an `unhealthy` status.
 After a crash, check which GPU failed first: `journalctl -k -b -1 | grep -E 'Xid|fallen off'`.
 
 ## Give GPU 0 back to intelib
@@ -42,13 +43,14 @@ After a crash, check which GPU failed first: `journalctl -k -b -1 | grep -E 'Xid
 The two can't run together. Qwen uses ~31 GB and intelib-llm ~25 GB of the 32 GB card.
 
 ```bash
+docker update --restart=no qwen3.8-27b-fp8-vllm   # or it takes GPU 0 again at the next reboot
 docker compose stop extella-tunnel extella-web qwen3.8-27b-fp8-server
 nvidia-smi --query-gpu=index,memory.used --format=csv            # GPU 0 back near 0
 docker start intelib-restore-intelib-llm-1
 docker inspect intelib-restore-intelib-llm-1 --format '{{.State.Health.Status}}'   # healthy after ~40 s
 ```
 
-Back to Qwen: `docker stop intelib-restore-intelib-llm-1`, then
+Back to Qwen: `docker stop intelib-restore-intelib-llm-1`, `docker update --restart=always qwen3.8-27b-fp8-vllm`, then
 `docker compose up -d qwen3.8-27b-fp8-server extella-web extella-tunnel`.
 
 ## Rotate the API key

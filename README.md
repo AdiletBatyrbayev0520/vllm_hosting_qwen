@@ -34,4 +34,4 @@ Use `stream=True` for long answers: Cloudflare drops responses that send nothing
 
 More in `docs/`: [STATUS](docs/STATUS.md), [operations](docs/operations.md), [tips](docs/tips.md).
 
-Stop and give GPU 0 back: `docker compose stop extella-tunnel extella-web qwen3.8-27b-fp8-server && docker start intelib-restore-intelib-llm-1`.
+Stop and give GPU 0 back: `docker update --restart=no qwen3.8-27b-fp8-vllm && docker compose stop extella-tunnel extella-web qwen3.8-27b-fp8-server && docker start intelib-restore-intelib-llm-1`.
